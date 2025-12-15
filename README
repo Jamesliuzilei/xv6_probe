@@ -1,0 +1,188 @@
+# xv6-riscv-pmu
+
+This repository is based on the original xv6 (https://github.com/mit-pdos/xv6-riscv) and contains modifications to support PMU (performance monitoring unit) functionality and a `probe` tool for logging system events, context switches, and PMU counters.
+
+## Modifications
+
+The following files in xv6 were modified or added:
+
+- `kernel/sysproc.c` – added system calls: `pmuread()`, `logset()`, `logr()`, etc.  
+- `kernel/event_table.c`, `kernel/event_table.h` – new files for event tracking.  
+- `kernel/proc.c`, `kernel/exec.c`, `kernel/syscall.c` – added tracking logs.  
+- `kernel/main.c` – initialize the event table during boot.  
+
+- `user/probe.c` – user-space tool to run programs and log syscalls, fork events, and PMU counters.  
+- `user/sys_test.c`, `user/fork_test.c`, `user/ctx_test.c` – example programs to test `probe`.  
+- `user/lat_sys.c`, `user/lat_fork.c`, `user/lat_ctx.c` – benchmarks to measure overhead.  
+
+- Other kernel/user files may contain minor changes to integrate this functionality.
+
+## Prerequisites
+
+Before building and running xv6, you will need:
+
+- A RISC-V "newlib" toolchain from:  
+  https://github.com/riscv/riscv-gnu-toolchain
+- QEMU compiled for riscv64-softmmu.
+
+## Usage
+
+### 1. Clone the Repository
+
+Clone the repository to any location on your computer:
+
+```bash
+git clone https://github.com/Ying29-Wang/xv6-riscv-pmu.git
+cd xv6-riscv-pmu
+```
+
+### 2. Run xv6 in QEMU
+
+Start xv6 in the QEMU emulator:
+
+```bash
+make clean
+make qemu
+```
+You should see the xv6 boot messages and eventually get a shell prompt (`$`).
+To exit QEMU, press `Ctrl-A` then `X`.
+
+### 3. Using the `probe` Tool
+
+The `probe` tool wraps program execution and logs system events. Once you're in the xv6 shell:
+
+#### Example: Running Multiple Programs with Full Logging
+
+```bash
+probe -a mkdir--new,echo--hello,ls
+```
+
+This command:
+- `-a` enables all event logging (fork behaviors, system calls, and context switches)
+- Runs three programs sequentially:
+  1. `mkdir new` - creates a directory named "new"
+  2. `echo hello` - prints "hello"
+  3. `ls` - lists directory contents
+
+#### Example: Single Program with Arguments
+
+```bash
+probe -a echo--Hello,World!
+```
+
+Runs `echo Hello World!` with full event logging.
+
+#### Example: PMU Counter Test
+
+```bash
+pmutest
+```
+This runs two dedicated PMU tests to measure performance counters over 200 iterations of a simple loop:
+1. **First test** – uses the same workload for each iteration  
+2. **Second test** – uses an increasing workload for each iteration  
+
+The output shows three values per line:
+
+```
+499500, 94000, 81000
+499500, 55000, 55000
+499500, 68000, 63000
+...
+```
+
+Each line represents one iteration with:
+1. **First value** (499500) - the sum of the test work result
+2. **Second value** - CPU cycles consumed
+3. **Third value** - number of instructions executed
+
+#### Example: Testing System Calls
+
+```bash
+probe -s sys_test
+```
+- `-s` enables system calls logging only
+- This runs the `sys_test` program under `probe`, which will log all system calls made by the program.
+
+#### Example: Testing Fork Events
+
+```bash
+probe -f fork_test
+```
+- `-f` enables fork/exec events logging only
+- This runs the `fork_test` program under `probe`, which will log all sfork/exec events made by the program.
+
+#### Example: Testing Context Switches
+
+```bash
+probe -c ctx_test
+```
+
+- `-c` enables context switch events logging only
+- This runs the `ctx_test` program under `probe`, which will log all context switch events made by the program.
+
+### 4. Running Benchmarks
+
+The repository includes latency measurement programs to evaluate the overhead introduced by the `probe` tool.
+
+#### System Call Latency
+
+```bash
+probe lat_sys
+```
+
+Measures the overhead of system call tracing with probe enabled.
+
+To compare, you can also run:
+
+```bash
+lat_sys
+```
+
+This runs the same benchmark without logging, allowing you to compare CPU cycles and see the overhead introduced by event tracking.
+
+#### Fork Latency
+
+```bash
+probe lat_fork
+```
+
+Measures the overhead of fork/exec event logging.
+
+Run `lat_fork` alone to measure baseline cycles without logging:
+
+```bash
+lat_fork
+```
+
+#### Context Switch Latency
+
+```bash
+probe lat_ctx
+```
+
+Measures the overhead of context switch logging.
+
+Run `lat_ctx` alone to measure the baseline cycles without logging:
+
+```bash
+lat_ctx
+```
+
+## Contributing
+
+Contributions are welcome! Please feel free to submit issues or pull requests.
+
+## License
+
+xv6 is distributed under the MIT license. See the original xv6 repository for details.
+
+## References
+
+- Original xv6: https://github.com/mit-pdos/xv6-riscv
+- xv6 Book: https://pdos.csail.mit.edu/6.828/2023/xv6/book-riscv-rev3.pdf
+- RISC-V Specifications: https://riscv.org/technical/specifications/
+
+## Acknowledgments
+
+Based on xv6, a re-implementation of Dennis Ritchie's and Ken Thompson's Unix Version 6 (v6), developed by MIT for teaching operating systems courses.
+
